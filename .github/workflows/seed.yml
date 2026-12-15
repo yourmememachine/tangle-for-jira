@@ -1,0 +1,37 @@
+name: Seed Tangle demo data — one-off
+
+# One-off: creates the README demo data (project DEMO + EXT, ten
+# issues, Blocks links) on the dev site via the Jira REST API, using
+# the same account token as the Forge deploys. Manual trigger only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  JIRA_BASE_URL: https://readyset-dev.atlassian.net
+  JIRA_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
+  JIRA_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Seed the demo data
+        run: node scripts/seed-demo.mjs
+
+      - name: Verify the tangle property landed on DEMO-1
+        run: |
+          sleep 20
+          curl -s -u "$JIRA_EMAIL:$JIRA_API_TOKEN" \
+            "$JIRA_BASE_URL/rest/api/3/issue/DEMO-1/properties/tangle" \
+            | head -c 600 || true
