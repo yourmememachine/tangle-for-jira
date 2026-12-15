@@ -4,6 +4,10 @@
  * table, reproduced exactly). Idempotent-ish: if project DEMO already
  * has issues, it reports them and stops before creating duplicates.
  *
+ * `--repair-links` mode: on a site seeded while the link direction
+ * was inverted, delete every Blocks link touching the demo set and
+ * recreate the README links the right way round (issues untouched).
+ *
  * Auth: Jira REST basic auth from env — JIRA_EMAIL + JIRA_API_TOKEN,
  * site from JIRA_BASE_URL (e.g. https://readyset-dev.atlassian.net).
  * In CI these come from the ATLASSIAN_EMAIL / ATLASSIAN_API_TOKEN
@@ -101,12 +105,19 @@ async function createIssue(projectKey, summary, priority) {
 }
 
 async function link(blocksKey, blockedKey) {
+  // Jira semantics, verified live: POST /rest/api/3/issueLink
+  // { type: Blocks, outwardIssue: X, inwardIssue: Y } results in
+  // "Y blocks X" (X's page shows "is blocked by Y") — the INWARD
+  // issue is the blocker. So the blocker goes in inwardIssue and
+  // the issue it blocks in outwardIssue. (An earlier version of
+  // this helper had the two swapped, which seeded every link
+  // backwards; --repair-links below fixes a site seeded that way.)
   const res = await api('/rest/api/3/issueLink', {
     method: 'POST',
     body: JSON.stringify({
       type: { name: 'Blocks' },
-      outwardIssue: { key: blocksKey },
-      inwardIssue: { key: blockedKey },
+      outwardIssue: { key: blockedKey },
+      inwardIssue: { key: blocksKey },
     }),
   });
   if (res.status !== 201) {
@@ -163,7 +174,86 @@ async function main() {
   console.log('seed complete');
 }
 
-main().catch((err) => {
+/** The README table's links, as [blocker, blocked] pairs over the
+ * resolved demo keys (d1…d10 in creation order, plus the EXT issue). */
+function demoLinkPairs([d1, d2, d3, d4, d5, d6, d7, d8, d9, d10], extKey) {
+  return [
+    [d1, d2],
+    [d1, d3],
+    [d2, d4],
+    [d3, d10],
+    [d4, d5],
+    [d6, d7],
+    [d7, d6], // the circle
+    [extKey, d8], // DEMO-8 blocked by an outside issue
+    [d9, extKey], // DEMO-9 blocks an outside issue
+  ];
+}
+
+async function searchProjectKeys(projectKey) {
+  const jql = `project = ${projectKey} ORDER BY created ASC`;
+  const res = await api(
+    `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=100&fields=summary`,
+  );
+  if (res.status !== 200 || !res.body.issues) {
+    console.error(`searching project ${projectKey} failed: HTTP ${res.status}`);
+    process.exit(1);
+  }
+  return res.body.issues.map((issue) => issue.key);
+}
+
+/**
+ * Repair mode (`--repair-links`): for sites seeded while link() had
+ * the direction swapped. Deletes every Blocks link touching the
+ * demo issue set (DEMO + EXT), then recreates the README table's
+ * links in the correct direction. Issues, projects and summaries
+ * are NOT touched — only links. Afterwards, rescan the projects in
+ * Tangle (Blocker Board → Rescan project) to refresh the scores.
+ */
+async function repairLinks() {
+  const demoKeys = await searchProjectKeys('DEMO');
+  const extKeys = await searchProjectKeys('EXT');
+  if (demoKeys.length < 10 || extKeys.length < 1) {
+    console.error(
+      `expected at least 10 DEMO issues and 1 EXT issue, found ${demoKeys.length} DEMO / ${extKeys.length} EXT — not repairing.`,
+    );
+    process.exit(1);
+  }
+  const demoSet = new Set([...demoKeys, ...extKeys]);
+
+  // Collect every Blocks link id touching the demo set. The same
+  // link appears on both endpoints' payloads, so dedupe by id.
+  const linkIds = new Map();
+  for (const key of demoSet) {
+    const res = await api(`/rest/api/3/issue/${key}?fields=issuelinks`);
+    if (res.status !== 200) {
+      console.error(`fetching ${key} failed: HTTP ${res.status}`);
+      process.exit(1);
+    }
+    for (const entry of res.body.fields?.issuelinks ?? []) {
+      if ((entry.type?.name ?? '').toLowerCase() !== 'blocks' || !entry.id) continue;
+      const other = entry.outwardIssue?.key ?? entry.inwardIssue?.key;
+      linkIds.set(entry.id, `${key} <-> ${other ?? '?'}`);
+    }
+  }
+  console.log(`found ${linkIds.size} Blocks links touching the demo set`);
+  for (const [id, label] of linkIds) {
+    const res = await api(`/rest/api/3/issueLink/${id}`, { method: 'DELETE' });
+    if (res.status !== 204) {
+      console.error(`deleting link ${id} (${label}) failed: HTTP ${res.status}`, JSON.stringify(res.body).slice(0, 300));
+      process.exit(1);
+    }
+    console.log(`deleted link ${id} (${label})`);
+  }
+
+  for (const [blocker, blocked] of demoLinkPairs(demoKeys, extKeys[0])) {
+    await link(blocker, blocked);
+  }
+  console.log('repair complete — now rescan DEMO in Tangle (Blocker Board → Rescan project) to refresh scores.');
+}
+
+const run = process.argv.includes('--repair-links') ? repairLinks : main;
+run().catch((err) => {
   console.error('seed failed:', err);
   process.exit(1);
 });

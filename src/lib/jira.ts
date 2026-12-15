@@ -19,7 +19,10 @@ export interface RawLinkedIssue {
 }
 
 export interface RawIssueLink {
-  type?: { name?: string };
+  /** The link's own id (present in real REST payloads; the seed
+   * script's repair mode deletes links by this id). */
+  id?: string;
+  type?: { name?: string; inward?: string; outward?: string };
   outwardIssue?: RawLinkedIssue;
   inwardIssue?: RawLinkedIssue;
 }

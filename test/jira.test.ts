@@ -35,6 +35,65 @@ describe('parseIssue', () => {
     expect(parsed.statusName).toBe('In Progress');
   });
 
+  it('pins the Jira Blocks convention on a realistic payload (both sides of one link)', () => {
+    // Jira semantics, verified live against the REST API: creating a
+    // link with POST /rest/api/3/issueLink
+    //   { type: Blocks, outwardIssue: X, inwardIssue: Y }
+    // results in "Y blocks X" (X's page shows "is blocked by Y") —
+    // the INWARD issue is the blocker. So for "DEMO-1 blocks DEMO-2"
+    // the create call carries outwardIssue=DEMO-2, inwardIssue=DEMO-1,
+    // and afterwards the SAME link shows up on DEMO-1's payload with
+    // outwardIssue=DEMO-2 and on DEMO-2's payload with
+    // inwardIssue=DEMO-1. parseIssue must read those as
+    // DEMO-1.blocks=[DEMO-2] and DEMO-2.blockedBy=[DEMO-1].
+    const blocksType = {
+      id: '10000',
+      name: 'Blocks',
+      inward: 'is blocked by',
+      outward: 'blocks',
+      self: 'https://example.atlassian.net/rest/api/3/issueLinkType/10000',
+    };
+    const linked = (id: string, key: string) => ({
+      id,
+      key,
+      self: `https://example.atlassian.net/rest/api/3/issue/${id}`,
+      fields: {
+        summary: `Summary of ${key}`,
+        status: {
+          name: 'To Do',
+          statusCategory: { id: 2, key: 'new', name: 'To Do' },
+        },
+        priority: { name: 'Medium' },
+      },
+    });
+    const onBlocker: RawJiraIssue = {
+      key: 'DEMO-1',
+      fields: {
+        summary: 'Finalise the API contract',
+        status: { name: 'To Do', statusCategory: { key: 'new' } },
+        issuelinks: [
+          { id: '10001', type: blocksType, outwardIssue: linked('10002', 'DEMO-2') },
+        ],
+      },
+    };
+    const onBlocked: RawJiraIssue = {
+      key: 'DEMO-2',
+      fields: {
+        summary: 'Build the billing service',
+        status: { name: 'To Do', statusCategory: { key: 'new' } },
+        issuelinks: [
+          { id: '10001', type: blocksType, inwardIssue: linked('10001', 'DEMO-1') },
+        ],
+      },
+    };
+    const blocker = parseIssue(onBlocker);
+    expect(blocker.blocks).toEqual([{ key: 'DEMO-2', done: false }]);
+    expect(blocker.blockedBy).toEqual([]);
+    const blocked = parseIssue(onBlocked);
+    expect(blocked.blocks).toEqual([]);
+    expect(blocked.blockedBy).toEqual([{ key: 'DEMO-1', done: false }]);
+  });
+
   it('tolerates a sparse payload', () => {
     const parsed = parseIssue({ key: 'ABC-9', fields: {} });
     expect(parsed.summary).toBe('');

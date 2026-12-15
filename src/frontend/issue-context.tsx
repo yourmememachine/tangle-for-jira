@@ -20,6 +20,7 @@ import ForgeReconciler, {
   SectionMessage,
   Spinner,
   Stack,
+  Strong,
   Text,
   useProductContext,
 } from '@forge/react';
@@ -114,7 +115,7 @@ function Panel() {
 
       {stats.blastRadius > 0 ? (
         <Text>
-          This issue holds up <strong>{stats.blastRadius}</strong>{' '}
+          This issue holds up <Strong>{stats.blastRadius}</Strong>{' '}
           {stats.blastRadius === 1 ? 'issue' : 'issues'} in total
           {stats.blockingOpen.length > 0
             ? ` (${stats.blockingOpen.length} directly: ${stats.blockingOpen.join(', ')})`
@@ -128,7 +129,7 @@ function Panel() {
       {stats.blockedByOpen.length > 0 ? (
         <Stack space="space.050">
           <Text>
-            <strong>Blocked by {stats.blockedByOpen.length}:</strong>
+            <Strong>Blocked by {stats.blockedByOpen.length}:</Strong>
           </Text>
           {stats.blockedByOpen.map((blockerKey) => (
             <Text key={blockerKey}>
@@ -155,7 +156,7 @@ function Panel() {
 
       {payload.onCriticalChain ? (
         <Text>
-          This issue is on the project's <strong>critical chain</strong> — the longest blocker
+          This issue is on the project's <Strong>critical chain</Strong> — the longest blocker
           chain in {payload.projectKey}.
         </Text>
       ) : null}

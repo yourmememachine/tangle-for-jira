@@ -21,6 +21,7 @@ import ForgeReconciler, {
   SectionMessage,
   Spinner,
   Stack,
+  Strong,
   Text,
   Textfield,
   useProductContext,
@@ -171,16 +172,16 @@ function Board() {
         <Stack space="space.200">
           <Inline space="space.200">
             <Text>
-              <strong>{snapshot.openIssueCount}</strong> open issues
+              <Strong>{snapshot.openIssueCount}</Strong> open issues
             </Text>
             <Text>
-              <strong>{snapshot.blockedIssueCount}</strong> blocked
+              <Strong>{snapshot.blockedIssueCount}</Strong> blocked
             </Text>
             <Text>
-              <strong>{snapshot.rootBlockerCount}</strong> root blockers
+              <Strong>{snapshot.rootBlockerCount}</Strong> root blockers
             </Text>
             <Text>
-              <strong>{snapshot.cycles.length}</strong> circular{' '}
+              <Strong>{snapshot.cycles.length}</Strong> circular{' '}
               {snapshot.cycles.length === 1 ? 'block' : 'blocks'}
             </Text>
             <Text>Scanned {snapshot.computedAt.slice(0, 10)}</Text>
