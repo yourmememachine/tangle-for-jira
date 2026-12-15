@@ -1,0 +1,52 @@
+name: Register Tangle (Forge) — one-off
+
+# One-off: assigns the real Forge app id to manifest.yml via
+# `forge register`, then commits the updated manifest back to main.
+# Manual trigger only. Safe to delete after it has succeeded once.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  XDG_CONFIG_HOME: /tmp/forge-config
+  FORGE_DISABLE_ANALYTICS: "1"
+  FORGE_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
+  FORGE_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Forge CLI 15.1.0
+        run: npm install -g --ignore-scripts @forge/cli@15.1.0
+
+      - name: Show forge register help
+        run: forge register --help || true
+
+      - name: Register the app
+        run: |
+          set -o pipefail
+          # Answer the interactive prompts: app name first, then accept
+          # defaults (developer space selection) with blank lines.
+          printf 'Tangle for Jira\n\n\n\n' | forge register 2>&1 | tee register.log
+
+      - name: Show the assigned app id
+        run: grep -n -A2 '^app:' manifest.yml
+
+      - name: Commit the registered manifest
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add manifest.yml
+          git commit -m "Register Tangle for Jira app id (forge register)" || echo "manifest unchanged — nothing to commit"
+          git push

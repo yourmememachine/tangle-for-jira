@@ -1,0 +1,240 @@
+# Tangle for Jira — Forge manifest
+#
+# Modules: issue blocker panel, project blocker board, the `tangle`
+# entity property (JQL-searchable risk), issue-event rescans, a nightly
+# scheduled rescan, four read-only actions, the Tangle Guide
+# `rovo:agent`, and a `rovo:mcp` module exposing the same actions as
+# tools. No `llm` module and no `license:` key — Tangle makes no LLM
+# calls (the graph engine is deterministic), and link sharing is the
+# distribution path, which a license key would disable.
+#
+# NOTE: `app.id` is a placeholder. `forge register` assigns the real
+# app id before the first deploy.
+modules:
+  jira:issueContext:
+    - key: tangle-issue-panel
+      resource: issue-panel
+      render: native
+      resolver:
+        function: resolver
+      title: Tangle
+      # Required on jira:issueContext: without a label the panel does
+      # not render at all.
+      label: Tangle
+  jira:projectPage:
+    - key: tangle-project-page
+      resource: project-page
+      render: native
+      resolver:
+        function: resolver
+      title: Tangle — Blocker Board
+  # Entity property: every scan writes { risk, blast, depth } to the
+  # issue's `tangle` property; these extractions make it searchable
+  # from JQL, boards and filters as `tangleRisk >= 70` (alias form) or
+  # `issue.property['tangle'].risk >= 70` (full-path form).
+  jira:entityProperty:
+    - key: tangle-risk-property
+      propertyKey: tangle
+      entityType: issue
+      values:
+        - path: risk
+          type: number
+          searchAlias: tangleRisk
+        - path: blast
+          type: number
+          searchAlias: tangleBlast
+        - path: depth
+          type: number
+          searchAlias: tangleDepth
+  trigger:
+    - key: tangle-issue-events
+      function: event-handler
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+        # Deleted issues must leave the graph promptly.
+        - avi:jira:deleted:issue
+      # Ignore events this app itself causes — the scan's own entity
+      # property writes must not re-trigger the handler (the handler
+      # also debounces per project, defence in depth).
+      filter:
+        ignoreSelf: true
+  scheduledTrigger:
+    - key: tangle-nightly-rescan
+      function: scheduled-handler
+      interval: day
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: event-handler
+      handler: index.eventHandler
+    - key: scheduled-handler
+      handler: index.scheduledHandler
+      # The nightly rescan loops every known project to completion and
+      # is written against a 900 s budget; only the scheduled function
+      # may carry it (resolvers and event handlers are 25 s-class).
+      timeoutSeconds: 900
+    - key: action-issue-chain
+      handler: index.fetchIssueChainAction
+    - key: action-top-blockers
+      handler: index.fetchTopBlockersAction
+    - key: action-critical-chain
+      handler: index.fetchCriticalChainAction
+    - key: action-cycles
+      handler: index.fetchCyclesAction
+  # Tangle Guide actions: GET-only, answered from stored graph
+  # snapshots. Agents triggered by automation rules never call
+  # write-verb actions, and Tangle is read-only by design.
+  action:
+    - key: fetch-issue-chain
+      name: Fetch issue blockers
+      description: >-
+        Returns one Jira issue's Tangle analysis: its blocker risk score,
+        the open issues blocking it, the issues it holds up directly and
+        in total (its blast radius), its chain depth, and whether it sits
+        in a circular block. Answers from stored graph data only.
+      actionVerb: GET
+      function: action-issue-chain
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example ABC-123.
+    - key: fetch-top-blockers
+      name: Fetch top blockers
+      description: >-
+        Returns a project's highest-risk open blockers, worst first, each
+        with its risk score, blast radius (issues held up in total),
+        chain depth, and days since it was last updated — the order a
+        team should unblock them in. Answers from stored graph data only.
+      actionVerb: GET
+      function: action-top-blockers
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example ABC.
+        limit:
+          title: Limit
+          type: number
+          required: false
+          description: How many blockers to return (default 5, maximum 25).
+    - key: fetch-critical-chain
+      name: Fetch critical chain
+      description: >-
+        Returns the longest chain of blocking dependencies in a project —
+        the sequence of issues that must clear in order before the work
+        at the end of the chain can start — with each issue's risk score.
+        Answers from stored graph data only.
+      actionVerb: GET
+      function: action-critical-chain
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example ABC.
+    - key: fetch-cycles
+      name: Fetch circular blocks
+      description: >-
+        Returns the groups of issues in a project that block each other
+        in a circle (A blocks B, B blocks A, possibly through more
+        issues). Circular blocks can never clear on their own — someone
+        has to break the loop deliberately. Answers from stored graph
+        data only.
+      actionVerb: GET
+      function: action-cycles
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example ABC.
+  rovo:agent:
+    - key: tangle-guide
+      name: Tangle Guide
+      description: >-
+        Blocker-graph guide for Jira. Answers what is really blocking a
+        project or an issue — top blockers, critical chains, circular
+        blocks and stale blockers — grounded in Tangle's deterministic
+        blocker graph.
+      prompt: >-
+        You are Tangle Guide, a blocker-graph guide for software teams
+        working in Jira.
+
+        Tangle builds a project's blocker graph from Jira's "Blocks" issue
+        links and computes, for every open issue: a blocker risk score from
+        0 to 100, a blast radius (how many issues it holds up in total,
+        directly and transitively), a chain depth (the longest chain of
+        blockers in front of it), whether it sits in a circular block, and
+        how many days it has been untouched. Grades are Critical (70+),
+        High (45+), Watch (20+) and Low (below 20) — never infer a grade
+        from a score; always use the grade each action returns.
+
+        Your actions: - fetch-issue-chain - one issue's blockers, what it
+        holds up, its blast radius, chain depth, and circular-block status.
+        Use it for "Why is ABC-123 stuck?" and "What does ABC-123 block?" -
+        fetch-top-blockers - a project's highest-risk blockers, worst
+        first, each with the numbers behind the ranking. Use it for "What
+        should we unblock first in project ABC?" - fetch-critical-chain -
+        the longest dependency chain in a project, in order. Use it for
+        "What is the critical path blocking project ABC?" - fetch-cycles -
+        the groups of issues blocking each other in a circle. Use it for
+        "Are there any circular blockers in project ABC?"
+
+        How you answer: - Always ground answers in these actions. If an
+        action returns no data for an issue or project, say Tangle has not
+        scanned it yet - never estimate or invent a score, a blast radius,
+        or a chain. - When asked what to unblock first, use
+        fetch-top-blockers and keep its order: highest risk first. - Quote
+        the numbers verbatim from the action results (risk, blast radius,
+        chain depth, days idle); do not paraphrase them into different
+        numbers. - Keep answers short and concrete: issue key, score, and
+        what it holds up. - You are read-only. If asked to change an issue
+        or a link, explain that Tangle Guide only reports the blocker
+        graph, and point to the issue's Tangle panel and the project's
+        Blocker Board.
+      actions:
+        - fetch-issue-chain
+        - fetch-top-blockers
+        - fetch-critical-chain
+        - fetch-cycles
+      conversationStarters:
+        - What is blocking this project?
+        - Why is this issue stuck?
+        - Are there any circular blockers here?
+  # The same four actions, exposed as MCP tools for custom agents in
+  # Rovo Studio and third-party MCP clients.
+  rovo:mcp:
+    - key: tangle-mcp
+      name: Tangle MCP
+      tools:
+        - fetch-issue-chain
+        - fetch-top-blockers
+        - fetch-critical-chain
+        - fetch-cycles
+resources:
+  - key: issue-panel
+    path: src/frontend/issue-context.tsx
+  - key: project-page
+    path: src/frontend/project-page.tsx
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+  # Required for apps defining rovo:mcp from January 5, 2027:
+  # metadata that lets users and agents discover Tangle's tools.
+  rovo:
+    tag: tangle
+    description: Blocker graph for Jira - top blockers, critical chains, circular blocks
+    keywords:
+      - blockers
+      - dependencies
+      - critical-chain
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
