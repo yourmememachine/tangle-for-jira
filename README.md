@@ -84,7 +84,10 @@ Create a project `DEMO` and these issues, then link them with
 | DEMO-10 | Tidy the backlog | Medium | — |
 
 Leave DEMO-1 untouched after creating it — its age is what makes it
-the stale, top-ranked blocker (risk 48, grade High, blast radius 5).
+the stale, top-ranked blocker. On a fresh seed it scores **risk 28
+(grade Watch, blast radius 5, idle 0d)**; once it has sat idle past
+the 7-day stale threshold the staleness component takes it to
+**risk 48, grade High** — same graph, older data.
 Expected board: critical chain **DEMO-1 → DEMO-2 → DEMO-4 → DEMO-5**,
 one circular block (**DEMO-6 ↔ DEMO-7**), 8 of 10 issues blocked.
 
