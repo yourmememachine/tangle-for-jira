@@ -1,0 +1,41 @@
+name: Install Tangle (Forge) — one-off
+
+# One-off: installs the production build on the dev Jira site so the
+# demo data can be seeded and the judge flow checked. Manual only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  XDG_CONFIG_HOME: /tmp/forge-config
+  FORGE_DISABLE_ANALYTICS: "1"
+  FORGE_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
+  FORGE_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Forge CLI 15.1.0
+        run: npm install -g --ignore-scripts @forge/cli@15.1.0
+
+      - name: Show forge install help
+        run: forge install --help || true
+
+      - name: Install on the dev site (production environment)
+        run: |
+          set -o pipefail
+          forge install -e production -s readyset-dev.atlassian.net -p jira --confirm-scopes 2>&1 | tee install.log
+
+      - name: List installations
+        run: forge install list 2>&1 | tee install-list.log || true
