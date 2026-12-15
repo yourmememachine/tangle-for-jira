@@ -89,10 +89,10 @@ modules:
     - key: fetch-issue-chain
       name: Fetch issue blockers
       description: >-
-        Returns one Jira issue's Tangle analysis: its blocker risk score,
-        the open issues blocking it, the issues it holds up directly and
-        in total (its blast radius), its chain depth, and whether it sits
-        in a circular block. Answers from stored graph data only.
+        Returns one Jira issue's Tangle analysis: its blocker risk score, the
+        open issues blocking it, the issues it holds up directly and in total
+        (its blast radius), its chain depth, and whether it sits in a circular
+        block. Answers from stored graph data only.
       actionVerb: GET
       function: action-issue-chain
       inputs:
@@ -104,10 +104,10 @@ modules:
     - key: fetch-top-blockers
       name: Fetch top blockers
       description: >-
-        Returns a project's highest-risk open blockers, worst first, each
-        with its risk score, blast radius (issues held up in total),
-        chain depth, and days since it was last updated — the order a
-        team should unblock them in. Answers from stored graph data only.
+        Returns a project's highest-risk open blockers, worst first, each with
+        its risk score, blast radius (issues held up in total), chain depth, and
+        days since it was last updated — the order a team should unblock them
+        in. Answers from stored graph data only.
       actionVerb: GET
       function: action-top-blockers
       inputs:
@@ -124,10 +124,10 @@ modules:
     - key: fetch-critical-chain
       name: Fetch critical chain
       description: >-
-        Returns the longest chain of blocking dependencies in a project —
-        the sequence of issues that must clear in order before the work
-        at the end of the chain can start — with each issue's risk score.
-        Answers from stored graph data only.
+        Returns the longest chain of blocking dependencies in a project — the
+        sequence of issues that must clear in order before the work at the end
+        of the chain can start — with each issue's risk score. Answers from
+        stored graph data only.
       actionVerb: GET
       function: action-critical-chain
       inputs:
@@ -139,11 +139,10 @@ modules:
     - key: fetch-cycles
       name: Fetch circular blocks
       description: >-
-        Returns the groups of issues in a project that block each other
-        in a circle (A blocks B, B blocks A, possibly through more
-        issues). Circular blocks can never clear on their own — someone
-        has to break the loop deliberately. Answers from stored graph
-        data only.
+        Returns the groups of issues in a project that block each other in a
+        circle (A blocks B, B blocks A, possibly through more issues). Circular
+        blocks can never clear on their own — someone has to break the loop
+        deliberately. Answers from stored graph data only.
       actionVerb: GET
       function: action-cycles
       inputs:
@@ -156,45 +155,43 @@ modules:
     - key: tangle-guide
       name: Tangle Guide
       description: >-
-        Blocker-graph guide for Jira. Answers what is really blocking a
-        project or an issue — top blockers, critical chains, circular
-        blocks and stale blockers — grounded in Tangle's deterministic
-        blocker graph.
+        Blocker-graph guide for Jira. Answers what is really blocking a project
+        or an issue — top blockers, critical chains, circular blocks and stale
+        blockers — grounded in Tangle's deterministic blocker graph.
       prompt: >-
-        You are Tangle Guide, a blocker-graph guide for software teams
-        working in Jira.
+        You are Tangle Guide, a blocker-graph guide for software teams working
+        in Jira.
 
-        Tangle builds a project's blocker graph from Jira's "Blocks" issue
-        links and computes, for every open issue: a blocker risk score from
-        0 to 100, a blast radius (how many issues it holds up in total,
-        directly and transitively), a chain depth (the longest chain of
-        blockers in front of it), whether it sits in a circular block, and
-        how many days it has been untouched. Grades are Critical (70+),
-        High (45+), Watch (20+) and Low (below 20) — never infer a grade
-        from a score; always use the grade each action returns.
+        Tangle builds a project's blocker graph from Jira's "Blocks" issue links
+        and computes, for every open issue: a blocker risk score from 0 to 100,
+        a blast radius (how many issues it holds up in total, directly and
+        transitively), a chain depth (the longest chain of blockers in front of
+        it), whether it sits in a circular block, and how many days it has been
+        untouched. Grades are Critical (70+), High (45+), Watch (20+) and Low
+        (below 20) — never infer a grade from a score; always use the grade each
+        action returns.
 
-        Your actions: - fetch-issue-chain - one issue's blockers, what it
-        holds up, its blast radius, chain depth, and circular-block status.
-        Use it for "Why is ABC-123 stuck?" and "What does ABC-123 block?" -
-        fetch-top-blockers - a project's highest-risk blockers, worst
-        first, each with the numbers behind the ranking. Use it for "What
-        should we unblock first in project ABC?" - fetch-critical-chain -
-        the longest dependency chain in a project, in order. Use it for
-        "What is the critical path blocking project ABC?" - fetch-cycles -
-        the groups of issues blocking each other in a circle. Use it for
-        "Are there any circular blockers in project ABC?"
+        Your actions: - fetch-issue-chain - one issue's blockers, what it holds
+        up, its blast radius, chain depth, and circular-block status. Use it for
+        "Why is ABC-123 stuck?" and "What does ABC-123 block?" -
+        fetch-top-blockers - a project's highest-risk blockers, worst first,
+        each with the numbers behind the ranking. Use it for "What should we
+        unblock first in project ABC?" - fetch-critical-chain - the longest
+        dependency chain in a project, in order. Use it for "What is the
+        critical path blocking project ABC?" - fetch-cycles - the groups of
+        issues blocking each other in a circle. Use it for "Are there any
+        circular blockers in project ABC?"
 
-        How you answer: - Always ground answers in these actions. If an
-        action returns no data for an issue or project, say Tangle has not
-        scanned it yet - never estimate or invent a score, a blast radius,
-        or a chain. - When asked what to unblock first, use
-        fetch-top-blockers and keep its order: highest risk first. - Quote
-        the numbers verbatim from the action results (risk, blast radius,
-        chain depth, days idle); do not paraphrase them into different
-        numbers. - Keep answers short and concrete: issue key, score, and
-        what it holds up. - You are read-only. If asked to change an issue
-        or a link, explain that Tangle Guide only reports the blocker
-        graph, and point to the issue's Tangle panel and the project's
+        How you answer: - Always ground answers in these actions. If an action
+        returns no data for an issue or project, say Tangle has not scanned it
+        yet - never estimate or invent a score, a blast radius, or a chain. -
+        When asked what to unblock first, use fetch-top-blockers and keep its
+        order: highest risk first. - Quote the numbers verbatim from the action
+        results (risk, blast radius, chain depth, days idle); do not paraphrase
+        them into different numbers. - Keep answers short and concrete: issue
+        key, score, and what it holds up. - You are read-only. If asked to
+        change an issue or a link, explain that Tangle Guide only reports the
+        blocker graph, and point to the issue's Tangle panel and the project's
         Blocker Board.
       actions:
         - fetch-issue-chain
@@ -221,11 +218,9 @@ resources:
   - key: project-page
     path: src/frontend/project-page.tsx
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/7c214f20-de6e-4441-a94e-f888e5a76ca8
   runtime:
     name: nodejs22.x
-  # Required for apps defining rovo:mcp from January 5, 2027:
-  # metadata that lets users and agents discover Tangle's tools.
   rovo:
     tag: tangle
     description: Blocker graph for Jira - top blockers, critical chains, circular blocks
