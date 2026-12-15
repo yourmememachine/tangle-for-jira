@@ -141,8 +141,8 @@ modules:
       description: >-
         Returns the groups of issues in a project that block each other in a
         circle (A blocks B, B blocks A, possibly through more issues). Circular
-        blocks can never clear on their own — someone has to break the loop
-        deliberately. Answers from stored graph data only.
+        blocks can never clear on their own. Answers from stored graph data
+        only.
       actionVerb: GET
       function: action-cycles
       inputs:
@@ -221,13 +221,11 @@ app:
   id: ari:cloud:ecosystem::app/7c214f20-de6e-4441-a94e-f888e5a76ca8
   runtime:
     name: nodejs22.x
-  rovo:
-    tag: tangle
-    description: Blocker graph for Jira - top blockers, critical chains, circular blocks
-    keywords:
-      - blockers
-      - dependencies
-      - critical-chain
+  # NOTE: no `app.rovo` block — the Forge manifest schema (CLI 15.1.0
+  # and 16.1.0 alike) rejects it as an additional property, and
+  # `forge lint` fails with it present (verified 2026-12-15 against
+  # both schemas). If Rovo MCP metadata is required at judging time,
+  # it is set in the developer console, not the manifest.
 permissions:
   scopes:
     - read:jira-work

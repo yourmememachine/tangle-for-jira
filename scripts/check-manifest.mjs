@@ -16,9 +16,9 @@
  *   metered, ever)
  * - the four actions exist, are all GET, are wired into both the
  *   `rovo:agent` and the `rovo:mcp` tools list
- * - `app.rovo` metadata is present and inside its limits (tag ≤ 8
- *   chars, description ≤ 100 chars, keywords combined ≤ 50 chars) —
- *   required for rovo:mcp apps from January 5, 2027
+ * - there is NO `app.rovo` block (the manifest schema rejects it as
+ *   an additional property; verified against CLI 15.1.0 and 16.1.0
+ *   schemas on 2026-12-15 — `forge lint` fails with it present)
  * - the `tangle` entity property declares its three JQL aliases
  *
  * `forge lint` remains the real schema validation; this script is the
@@ -99,20 +99,15 @@ for (const alias of ['tangleRisk', 'tangleBlast', 'tangleDepth']) {
   check(propertyBlock.includes(`searchAlias: ${alias}`), `entity property is missing alias ${alias}`);
 }
 
-// app.rovo limits, parsed from the manifest tail.
-const rovoMatch = text.match(/ {2}rovo:\n {4}tag: (\S+)\n {4}description: (.+)\n {4}keywords:\n((?: {6}- .+\n?)+)/);
-check(rovoMatch !== null, 'app.rovo metadata block is missing or malformed');
-if (rovoMatch) {
-  const [, tag, description, keywordLines] = rovoMatch;
-  check(tag.length <= 8, `app.rovo tag is ${tag.length} chars (max 8)`);
-  check(description.trim().length <= 100, `app.rovo description is ${description.trim().length} chars (max 100)`);
-  const keywords = keywordLines
-    .split('\n')
-    .map((line) => line.replace(/^\s*- /, '').trim())
-    .filter(Boolean);
-  const combined = keywords.join('').length;
-  check(combined <= 50, `app.rovo keywords total ${combined} chars (max 50)`);
-}
+// app.rovo must NOT be present: the Forge manifest schema (CLI 15.1.0
+// and 16.1.0 alike) rejects it as an additional property and
+// `forge lint` fails with it in the manifest (verified 2026-12-15
+// against both schemas). An earlier version of this checker required
+// the block on the assumption it would be schema-valid by the
+// January 5, 2027 rovo:mcp metadata deadline; it is not, so the
+// metadata — if required at judging time — belongs in the developer
+// console, not the manifest.
+check(!/^ {2}rovo:/m.test(text), 'app.rovo block present — the manifest schema rejects it; remove it');
 
 if (failures.length > 0) {
   console.error('manifest check FAILED:');
