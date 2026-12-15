@@ -36,9 +36,9 @@ jobs:
       - name: Register the app
         run: |
           set -o pipefail
-          # Answer the interactive prompts: app name first, then accept
-          # defaults (developer space selection) with blank lines.
-          printf 'Tangle for Jira\n\n\n\n' | forge register 2>&1 | tee register.log
+          # Fully non-interactive: positional name, the existing
+          # "ReadySet for Jira" Developer Space id, terms accepted.
+          forge register "Tangle for Jira" -s f20374a0-83e7-484e-b7a4-62571260d6f8 -y 2>&1 | tee register.log
 
       - name: Show the assigned app id
         run: grep -n -A2 '^app:' manifest.yml
