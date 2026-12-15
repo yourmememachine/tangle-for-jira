@@ -34,6 +34,18 @@ async function api(path, options = {}) {
   return { status: res.status, body };
 }
 
+let leadAccountId = null;
+async function getLeadAccountId() {
+  if (leadAccountId) return leadAccountId;
+  const me = await api('/rest/api/3/myself');
+  if (me.status !== 200 || !me.body.accountId) {
+    console.error('could not resolve own accountId for project lead:', me.status);
+    process.exit(1);
+  }
+  leadAccountId = me.body.accountId;
+  return leadAccountId;
+}
+
 async function ensureProject(key, name) {
   const existing = await api(`/rest/api/3/project/${key}`);
   if (existing.status === 200) {
@@ -49,6 +61,7 @@ async function ensureProject(key, name) {
       projectTemplateKey: 'com.pyxis.greenhopper.jira:gh-scrum-template',
       description: 'Seeded demo data for the Tangle for Jira demo.',
       assigneeType: 'UNASSIGNED',
+      leadAccountId: await getLeadAccountId(),
     }),
   });
   if (created.status !== 201) {
