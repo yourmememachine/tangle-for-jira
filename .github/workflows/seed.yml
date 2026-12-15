@@ -5,6 +5,15 @@ name: Seed Tangle demo data — one-off
 # the same account token as the Forge deploys. Manual trigger only.
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'seed = create demo data; repair-links = delete and recreate the Blocks links in the correct direction'
+        required: true
+        default: 'seed'
+        type: choice
+        options:
+          - seed
+          - repair-links
 
 permissions:
   contents: read
@@ -27,7 +36,12 @@ jobs:
           node-version: 22
 
       - name: Seed the demo data
+        if: inputs.mode == 'seed'
         run: node scripts/seed-demo.mjs
+
+      - name: Repair the demo links
+        if: inputs.mode == 'repair-links'
+        run: node scripts/seed-demo.mjs --repair-links
 
       - name: Verify the tangle property landed on DEMO-1
         run: |
