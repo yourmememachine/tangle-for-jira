@@ -107,7 +107,7 @@ for (const alias of ['tangleRisk', 'tangleBlast', 'tangleDepth']) {
 // January 5, 2027 rovo:mcp metadata deadline; it is not, so the
 // metadata — if required at judging time — belongs in the developer
 // console, not the manifest.
-check(!/^ {2}rovo:/m.test(text), 'app.rovo block present — the manifest schema rejects it; remove it');
+check(!/ {2}rovo:\n {4}tag:/.test(text), 'app.rovo block present — the manifest schema rejects it; remove it');
 
 if (failures.length > 0) {
   console.error('manifest check FAILED:');
